@@ -1,5 +1,4 @@
--- Script modified for Christmas Auto Farm (Touch & Mouse friendly - Fixed White Box)
-
+-- Christmas auto farm | MM2
 if not game:IsLoaded() then
     game.Loaded:Wait()
 end
@@ -19,16 +18,16 @@ end
 local ConfigFileName = "PROTO_MM2_Config.json"
 local ScriptFileName = "PROTO_Autorun.lua"
 
+local MIN_SPEED, MAX_SPEED = 1, 30
+
 local Settings = {
     AutoFarmCoins = false,
+    AutoExecute = true,
     TweenSpeed = 24
 }
 
-local AutoExecuteEnabled = true
 local CurrentTween = nil
 local VisitedCoins = {}
-local CachedContainer = nil
-local LastContainerScan = 0
 
 -- ==========================================
 -- 1. Config System (Save & Load)
@@ -46,11 +45,10 @@ local function LoadConfig()
         pcall(function()
             local decoded = HttpService:JSONDecode(readfile(ConfigFileName))
             if type(decoded) == "table" then
-                if type(decoded.AutoFarmCoins) == "boolean" then
-                    Settings.AutoFarmCoins = decoded.AutoFarmCoins
-                end
-                if type(decoded.TweenSpeed) == "number" then
-                    Settings.TweenSpeed = math.clamp(decoded.TweenSpeed, 1, 30)
+                for k, v in pairs(decoded) do
+                    if Settings[k] ~= nil then
+                        Settings[k] = v
+                    end
                 end
             end
         end)
@@ -58,15 +56,16 @@ local function LoadConfig()
 end
 
 LoadConfig()
+Settings.TweenSpeed = math.clamp(Settings.TweenSpeed, MIN_SPEED, MAX_SPEED)
 
 -- ==========================================
--- 2. Auto Execute on Teleport System (Always Active)
+-- 2. Auto Execute on Teleport System
 -- ==========================================
 local QueueTeleport = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
 
 local TeleportQueued = false
-LocalPlayer.OnTeleport:Connect(function()
-    if AutoExecuteEnabled and not TeleportQueued and QueueTeleport then
+LocalPlayer.OnTeleport:Connect(function(State)
+    if Settings.AutoExecute and not TeleportQueued and QueueTeleport then
         TeleportQueued = true
         pcall(function()
             if isfile and isfile(ScriptFileName) then
@@ -79,200 +78,115 @@ LocalPlayer.OnTeleport:Connect(function()
 end)
 
 -- ==========================================
--- 3. Christmas Auto Farm UI (Fixed ZIndex & Layout)
+-- 3. Christmas UI
 -- ==========================================
-local function GetGuiParent()
-    local ok, core = pcall(function()
-        return game:GetService("CoreGui")
-    end)
-    if ok and core then
-        local testOk = pcall(function()
-            local f = Instance.new("Folder")
-            f.Parent = core
-            f:Destroy()
-        end)
-        if testOk then
-            return core
-        end
-    end
-    return LocalPlayer:WaitForChild("PlayerGui")
+local COLORS = {
+    Snow = Color3.fromRGB(245, 250, 255),
+    SnowShade = Color3.fromRGB(222, 234, 246),
+    Dark = Color3.fromRGB(30, 38, 50),
+    DarkLight = Color3.fromRGB(52, 64, 80),
+    Text = Color3.fromRGB(236, 242, 250),
+    Red = Color3.fromRGB(200, 30, 40),
+    RedDark = Color3.fromRGB(140, 18, 28),
+    Green = Color3.fromRGB(30, 140, 70),
+    GreenDark = Color3.fromRGB(18, 92, 46)
+}
+
+local function Texture(parent, top, bottom)
+    local g = Instance.new("UIGradient")
+    g.Rotation = 90
+    g.Color = ColorSequence.new(top, bottom)
+    g.Parent = parent
 end
 
-local GuiParent = GetGuiParent()
+local function Corner(parent, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius)
+    c.Parent = parent
+end
 
-for _, name in ipairs({ "PROTO_Halloween_UI", "Christmas_AutoFarm_UI" }) do
-    local old = GuiParent:FindFirstChild(name)
-    if old then
-        old:Destroy()
-    end
-    local oldPlayer = LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild(name)
-    if oldPlayer then
-        oldPlayer:Destroy()
-    end
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+if PlayerGui:FindFirstChild("PROTO_Christmas_UI") then
+    PlayerGui.PROTO_Christmas_UI:Destroy()
 end
 
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "Christmas_AutoFarm_UI"
+ScreenGui.Name = "PROTO_Christmas_UI"
 ScreenGui.ResetOnSpawn = false
-ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
-ScreenGui.DisplayOrder = 999
-ScreenGui.Parent = GuiParent
+ScreenGui.Parent = PlayerGui
 
-local ExpandedSize = UDim2.new(0, 248, 0, 208)
-local CollapsedSize = UDim2.new(0, 248, 0, 40)
+local FULL_HEIGHT = 190
+local COLLAPSED_HEIGHT = 36
 
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
-MainFrame.Size = ExpandedSize
-MainFrame.Position = UDim2.new(0.5, -124, 0.28, 0)
-MainFrame.BackgroundColor3 = Color3.fromRGB(242, 248, 255)
+MainFrame.Size = UDim2.new(0, 240, 0, FULL_HEIGHT)
+MainFrame.Position = UDim2.new(0.5, -120, 0.3, 0)
+MainFrame.BackgroundColor3 = COLORS.Snow
 MainFrame.BorderSizePixel = 0
-MainFrame.ClipsDescendants = false
-MainFrame.ZIndex = 1
+MainFrame.Active = true
 MainFrame.Parent = ScreenGui
-
-local MainCorner = Instance.new("UICorner")
-MainCorner.CornerRadius = UDim.new(0, 12)
-MainCorner.Parent = MainFrame
+Corner(MainFrame, 12)
 
 local MainStroke = Instance.new("UIStroke")
-MainStroke.Thickness = 2.5
-MainStroke.ApplyStrokeMode = Enum.StrokeMode.Border
+MainStroke.Thickness = 3
+MainStroke.Color = Color3.new(1, 1, 1)
 MainStroke.Parent = MainFrame
 
-local BorderGradient = Instance.new("UIGradient")
-BorderGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(205, 35, 50)),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(240, 195, 70)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(25, 145, 75))
+local StrokeGradient = Instance.new("UIGradient")
+StrokeGradient.Rotation = 45
+StrokeGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, COLORS.Red),
+    ColorSequenceKeypoint.new(0.5, COLORS.Green),
+    ColorSequenceKeypoint.new(1, COLORS.Red)
 })
-BorderGradient.Rotation = 35
-BorderGradient.Parent = MainStroke
+StrokeGradient.Parent = MainStroke
 
--- حاوية قص خاصة بالملصقات فقط حتى لا تقطع الأزرار
-local StickerClip = Instance.new("Frame")
-StickerClip.Name = "StickerClip"
-StickerClip.Size = UDim2.new(1, 0, 1, 0)
-StickerClip.BackgroundTransparency = 1
-StickerClip.ClipsDescendants = true
-StickerClip.ZIndex = 2
-StickerClip.Parent = MainFrame
+-- Slanted sticker
+local Sticker = Instance.new("TextLabel")
+Sticker.Name = "Sticker"
+Sticker.Size = UDim2.new(0, 46, 0, 30)
+Sticker.Position = UDim2.new(1, -40, 0, -16)
+Sticker.Rotation = 18
+Sticker.BackgroundTransparency = 1
+Sticker.Text = "🎄❄️"
+Sticker.TextSize = 22
+Sticker.ZIndex = 5
+Sticker.Parent = MainFrame
 
-local StickerClipCorner = Instance.new("UICorner")
-StickerClipCorner.CornerRadius = UDim.new(0, 12)
-StickerClipCorner.Parent = StickerClip
-
-local TextureLayer = Instance.new("Frame")
-TextureLayer.Name = "StickerTexture"
-TextureLayer.Size = UDim2.new(1.5, 0, 1.5, 0)
-TextureLayer.Position = UDim2.new(-0.25, 0, -0.25, 0)
-TextureLayer.BackgroundTransparency = 1
-TextureLayer.Rotation = -18
-TextureLayer.ZIndex = 2
-TextureLayer.Parent = StickerClip
-
-local StickerGrid = Instance.new("UIGridLayout")
-StickerGrid.CellSize = UDim2.new(0, 56, 0, 42)
-StickerGrid.CellPadding = UDim2.new(0, 4, 0, 4)
-StickerGrid.SortOrder = Enum.SortOrder.LayoutOrder
-StickerGrid.Parent = TextureLayer
-
-for i = 1, 24 do
-    local Sticker = Instance.new("TextLabel")
-    Sticker.BackgroundTransparency = 1
-    Sticker.Text = (i % 2 == 0) and "🎄" or "❄️"
-    Sticker.TextSize = 18
-    Sticker.TextColor3 = Color3.fromRGB(45, 65, 85)
-    Sticker.TextTransparency = 0.86
-    Sticker.Font = Enum.Font.GothamBold
-    Sticker.ZIndex = 2
-    Sticker.Parent = TextureLayer
-end
-
--- شريط العنوان
 local TitleBar = Instance.new("Frame")
-TitleBar.Size = UDim2.new(1, 0, 0, 40)
-TitleBar.BackgroundColor3 = Color3.fromRGB(220, 235, 248)
+TitleBar.Size = UDim2.new(1, 0, 0, 36)
+TitleBar.BackgroundColor3 = COLORS.SnowShade
 TitleBar.BorderSizePixel = 0
-TitleBar.ZIndex = 10
 TitleBar.Parent = MainFrame
-
-local TitleCorner = Instance.new("UICorner")
-TitleCorner.CornerRadius = UDim.new(0, 12)
-TitleCorner.Parent = TitleBar
+Corner(TitleBar, 12)
 
 local TitleLabel = Instance.new("TextLabel")
-TitleLabel.Size = UDim2.new(1, -48, 1, 0)
+TitleLabel.Size = UDim2.new(1, -44, 1, 0)
 TitleLabel.Position = UDim2.new(0, 12, 0, 0)
 TitleLabel.BackgroundTransparency = 1
 TitleLabel.Text = "Christmas auto farm ☃️"
-TitleLabel.TextColor3 = Color3.fromRGB(165, 25, 38)
+TitleLabel.TextColor3 = COLORS.Red
 TitleLabel.Font = Enum.Font.GothamBold
 TitleLabel.TextSize = 14
 TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-TitleLabel.ZIndex = 12
 TitleLabel.Parent = TitleBar
 
 local MinimizeBtn = Instance.new("TextButton")
 MinimizeBtn.Size = UDim2.new(0, 28, 0, 28)
-MinimizeBtn.Position = UDim2.new(1, -35, 0, 6)
-MinimizeBtn.BackgroundColor3 = Color3.fromRGB(25, 135, 70)
+MinimizeBtn.Position = UDim2.new(1, -32, 0, 4)
+MinimizeBtn.BackgroundColor3 = COLORS.Green
 MinimizeBtn.Text = "-"
-MinimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+MinimizeBtn.TextColor3 = COLORS.Text
 MinimizeBtn.Font = Enum.Font.GothamBold
 MinimizeBtn.TextSize = 16
-MinimizeBtn.ZIndex = 12
 MinimizeBtn.Parent = TitleBar
+Corner(MinimizeBtn, 8)
 
-local MinCorner = Instance.new("UICorner")
-MinCorner.CornerRadius = UDim.new(0, 8)
-MinCorner.Parent = MinimizeBtn
-
--- سحب الواجهة (Mouse + Touch)
-local dragging = false
-local dragInput = nil
-local dragStart = Vector2.zero
-local startPos = UDim2.new()
-
-TitleBar.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true
-        dragStart = input.Position
-        startPos = MainFrame.Position
-        dragInput = input
-
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                dragging = false
-            end
-        end)
-    end
-end)
-
-TitleBar.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-        dragInput = input
-    end
-end)
-
-UserInputService.InputChanged:Connect(function(input)
-    if dragging and input == dragInput then
-        local delta = input.Position - dragStart
-        MainFrame.Position = UDim2.new(
-            startPos.X.Scale,
-            startPos.X.Offset + delta.X,
-            startPos.Y.Scale,
-            startPos.Y.Offset + delta.Y
-        )
-    end
-end)
-
--- المحتوى
 local ContentFrame = Instance.new("Frame")
-ContentFrame.Size = UDim2.new(1, -20, 1, -52)
-ContentFrame.Position = UDim2.new(0, 10, 0, 46)
+ContentFrame.Size = UDim2.new(1, -20, 1, -48)
+ContentFrame.Position = UDim2.new(0, 10, 0, 42)
 ContentFrame.BackgroundTransparency = 1
-ContentFrame.ZIndex = 10
 ContentFrame.Parent = MainFrame
 
 local UIListLayout = Instance.new("UIListLayout")
@@ -280,270 +194,241 @@ UIListLayout.Padding = UDim.new(0, 10)
 UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
 UIListLayout.Parent = ContentFrame
 
--- زر AutoFarm Snow Coins ❄️
-local CoinBtn = Instance.new("TextButton")
-CoinBtn.Size = UDim2.new(1, 0, 0, 44)
-CoinBtn.Font = Enum.Font.GothamBold
-CoinBtn.TextSize = 13
-CoinBtn.AutoButtonColor = false
-CoinBtn.ZIndex = 12
-CoinBtn.Parent = ContentFrame
-
-local CoinCorner = Instance.new("UICorner")
-CoinCorner.CornerRadius = UDim.new(0, 8)
-CoinCorner.Parent = CoinBtn
-
-local CoinStroke = Instance.new("UIStroke")
-CoinStroke.Thickness = 1.3
-CoinStroke.Parent = CoinBtn
-
-local function UpdateCoinButton()
-    if Settings.AutoFarmCoins then
-        CoinBtn.Text = "AutoFarm Snow Coins ❄️ : ON"
-        CoinBtn.BackgroundColor3 = Color3.fromRGB(25, 145, 75)
-        CoinBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-        CoinStroke.Color = Color3.fromRGB(185, 30, 45)
-    else
-        CoinBtn.Text = "AutoFarm Snow Coins ❄️ : OFF"
-        CoinBtn.BackgroundColor3 = Color3.fromRGB(225, 236, 246)
-        CoinBtn.TextColor3 = Color3.fromRGB(35, 50, 68)
-        CoinStroke.Color = Color3.fromRGB(150, 178, 205)
-    end
-end
-
-UpdateCoinButton()
-
-CoinBtn.MouseButton1Click:Connect(function()
-    Settings.AutoFarmCoins = not Settings.AutoFarmCoins
-    UpdateCoinButton()
-    SaveConfig()
-
-    if not Settings.AutoFarmCoins and CurrentTween then
-        CurrentTween:Cancel()
-        CurrentTween = nil
+-- Drag (mouse + touch) from the title bar
+local draggingWindow, windowDragStart, windowStartPos = false, nil, nil
+TitleBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        draggingWindow = true
+        windowDragStart = input.Position
+        windowStartPos = MainFrame.Position
     end
 end)
 
--- ==========================================
--- Speed Bar (Max 30 - Touch & Mouse Friendly)
--- ==========================================
-local SpeedCard = Instance.new("Frame")
-SpeedCard.Size = UDim2.new(1, 0, 0, 74)
-SpeedCard.BackgroundColor3 = Color3.fromRGB(228, 240, 250)
-SpeedCard.BorderSizePixel = 0
-SpeedCard.ZIndex = 12
-SpeedCard.Parent = ContentFrame
+-- Toggle button: red = OFF, green = ON
+local function CreateToggle(text, settingKey, order)
+    local Btn = Instance.new("TextButton")
+    Btn.Size = UDim2.new(1, 0, 0, 42)
+    Btn.Font = Enum.Font.GothamSemibold
+    Btn.TextSize = 13
+    Btn.AutoButtonColor = false
+    Btn.LayoutOrder = order
+    Btn.Parent = ContentFrame
+    Corner(Btn, 8)
 
-local SpeedCorner = Instance.new("UICorner")
-SpeedCorner.CornerRadius = UDim.new(0, 9)
-SpeedCorner.Parent = SpeedCard
+    local BtnStroke = Instance.new("UIStroke")
+    BtnStroke.Thickness = 1.2
+    BtnStroke.Parent = Btn
 
-local SpeedStroke = Instance.new("UIStroke")
-SpeedStroke.Color = Color3.fromRGB(165, 25, 38)
-SpeedStroke.Thickness = 1.1
-SpeedStroke.Parent = SpeedCard
+    local function UpdateVisualState()
+        if Settings[settingKey] then
+            Btn.Text = text .. " : ON"
+            Btn.BackgroundColor3 = COLORS.Green
+            Btn.TextColor3 = COLORS.Text
+            BtnStroke.Color = COLORS.GreenDark
+        else
+            Btn.Text = text .. " : OFF"
+            Btn.BackgroundColor3 = COLORS.Red
+            Btn.TextColor3 = COLORS.Text
+            BtnStroke.Color = COLORS.RedDark
+        end
+    end
+
+    UpdateVisualState()
+
+    Btn.MouseButton1Click:Connect(function()
+        Settings[settingKey] = not Settings[settingKey]
+        UpdateVisualState()
+        SaveConfig()
+        if not Settings[settingKey] and CurrentTween then
+            CurrentTween:Cancel()
+            CurrentTween = nil
+        end
+    end)
+end
+
+CreateToggle("🪙 Auto Farm Coins", "AutoFarmCoins", 1)
+
+-- Speed bar (mouse + touch friendly)
+local SpeedFrame = Instance.new("Frame")
+SpeedFrame.Size = UDim2.new(1, 0, 0, 56)
+SpeedFrame.BackgroundColor3 = COLORS.Dark
+SpeedFrame.BorderSizePixel = 0
+SpeedFrame.LayoutOrder = 2
+SpeedFrame.Parent = ContentFrame
+Corner(SpeedFrame, 8)
+Texture(SpeedFrame, COLORS.DarkLight, COLORS.Dark)
 
 local SpeedLabel = Instance.new("TextLabel")
-SpeedLabel.Size = UDim2.new(1, -16, 0, 24)
+SpeedLabel.Size = UDim2.new(1, -16, 0, 20)
 SpeedLabel.Position = UDim2.new(0, 8, 0, 4)
 SpeedLabel.BackgroundTransparency = 1
-SpeedLabel.Text = "⚡ Speed: " .. tostring(Settings.TweenSpeed) .. " / 30"
-SpeedLabel.TextColor3 = Color3.fromRGB(25, 45, 65)
-SpeedLabel.Font = Enum.Font.GothamBold
+SpeedLabel.Font = Enum.Font.GothamSemibold
 SpeedLabel.TextSize = 13
+SpeedLabel.TextColor3 = COLORS.Text
 SpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
-SpeedLabel.ZIndex = 14
-SpeedLabel.Parent = SpeedCard
+SpeedLabel.Parent = SpeedFrame
 
-local SliderHitbox = Instance.new("TextButton")
-SliderHitbox.Size = UDim2.new(1, -16, 0, 34)
-SliderHitbox.Position = UDim2.new(0, 8, 0, 32)
-SliderHitbox.BackgroundTransparency = 1
-SliderHitbox.Text = ""
-SliderHitbox.AutoButtonColor = false
-SliderHitbox.ZIndex = 15
-SliderHitbox.Parent = SpeedCard
+local Track = Instance.new("Frame")
+Track.Size = UDim2.new(1, -16, 0, 8)
+Track.Position = UDim2.new(0, 8, 0, 34)
+Track.BackgroundColor3 = COLORS.DarkLight
+Track.BorderSizePixel = 0
+Track.Parent = SpeedFrame
+Corner(Track, 4)
 
-local SliderTrack = Instance.new("Frame")
-SliderTrack.Size = UDim2.new(1, 0, 0, 10)
-SliderTrack.Position = UDim2.new(0, 0, 0.5, -5)
-SliderTrack.BackgroundColor3 = Color3.fromRGB(195, 214, 232)
-SliderTrack.BorderSizePixel = 0
-SliderTrack.ZIndex = 14
-SliderTrack.Parent = SliderHitbox
+local Fill = Instance.new("Frame")
+Fill.Size = UDim2.new(0, 0, 1, 0)
+Fill.BackgroundColor3 = COLORS.Red
+Fill.BorderSizePixel = 0
+Fill.Parent = Track
+Corner(Fill, 4)
 
-local TrackCorner = Instance.new("UICorner")
-TrackCorner.CornerRadius = UDim.new(1, 0)
-TrackCorner.Parent = SliderTrack
+local Knob = Instance.new("Frame")
+Knob.Size = UDim2.new(0, 18, 0, 18)
+Knob.AnchorPoint = Vector2.new(0.5, 0.5)
+Knob.Position = UDim2.new(0, 0, 0.5, 0)
+Knob.BackgroundColor3 = COLORS.Snow
+Knob.BorderSizePixel = 0
+Knob.ZIndex = 3
+Knob.Parent = Track
+Corner(Knob, 9)
 
-local SliderFill = Instance.new("Frame")
-SliderFill.Size = UDim2.new(Settings.TweenSpeed / 30, 0, 1, 0)
-SliderFill.BackgroundColor3 = Color3.fromRGB(195, 30, 48)
-SliderFill.BorderSizePixel = 0
-SliderFill.ZIndex = 15
-SliderFill.Parent = SliderTrack
+-- Big invisible hitbox so fingers and mouse both grab it easily
+local Hit = Instance.new("TextButton")
+Hit.Size = UDim2.new(1, -16, 0, 28)
+Hit.Position = UDim2.new(0, 8, 0, 24)
+Hit.BackgroundTransparency = 1
+Hit.Text = ""
+Hit.AutoButtonColor = false
+Hit.ZIndex = 4
+Hit.Parent = SpeedFrame
 
-local FillCorner = Instance.new("UICorner")
-FillCorner.CornerRadius = UDim.new(1, 0)
-FillCorner.Parent = SliderFill
-
-local SliderKnob = Instance.new("Frame")
-SliderKnob.Size = UDim2.new(0, 22, 0, 22)
-SliderKnob.AnchorPoint = Vector2.new(0.5, 0.5)
-SliderKnob.Position = UDim2.new(Settings.TweenSpeed / 30, 0, 0.5, 0)
-SliderKnob.BackgroundColor3 = Color3.fromRGB(25, 145, 75)
-SliderKnob.BorderSizePixel = 0
-SliderKnob.ZIndex = 16
-SliderKnob.Parent = SliderTrack
-
-local KnobCorner = Instance.new("UICorner")
-KnobCorner.CornerRadius = UDim.new(1, 0)
-KnobCorner.Parent = SliderKnob
-
-local KnobStroke = Instance.new("UIStroke")
-KnobStroke.Color = Color3.fromRGB(255, 255, 255)
-KnobStroke.Thickness = 2
-KnobStroke.Parent = SliderKnob
-
-local slidingSpeed = false
-local activeSliderInput = nil
-
-local function SetSpeedFromX(inputX)
-    local absPos = SliderTrack.AbsolutePosition.X
-    local absSize = math.max(SliderTrack.AbsoluteSize.X, 1)
-    local alpha = math.clamp((inputX - absPos) / absSize, 0, 1)
-    local speed = math.clamp(math.floor((alpha * 30) + 0.5), 1, 30)
-
-    Settings.TweenSpeed = speed
-    local norm = speed / 30
-    SliderFill.Size = UDim2.new(norm, 0, 1, 0)
-    SliderKnob.Position = UDim2.new(norm, 0, 0.5, 0)
-    SpeedLabel.Text = "⚡ Speed: " .. tostring(speed) .. " / 30"
+local function SetSpeed(value)
+    value = math.clamp(math.round(value), MIN_SPEED, MAX_SPEED)
+    Settings.TweenSpeed = value
+    local pct = (value - MIN_SPEED) / (MAX_SPEED - MIN_SPEED)
+    Fill.Size = UDim2.new(pct, 0, 1, 0)
+    Knob.Position = UDim2.new(pct, 0, 0.5, 0)
+    SpeedLabel.Text = "⚡ Speed: " .. value .. " / " .. MAX_SPEED
 end
 
-SliderHitbox.InputBegan:Connect(function(input)
+local draggingSpeed = false
+
+local function SpeedFromInput(input)
+    local rel = (input.Position.X - Track.AbsolutePosition.X) / Track.AbsoluteSize.X
+    SetSpeed(MIN_SPEED + math.clamp(rel, 0, 1) * (MAX_SPEED - MIN_SPEED))
+end
+
+Hit.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        slidingSpeed = true
-        activeSliderInput = input
-        SetSpeedFromX(input.Position.X)
+        draggingSpeed = true
+        SpeedFromInput(input)
     end
 end)
 
+SetSpeed(Settings.TweenSpeed)
+
+-- Single input handler for both drags
 UserInputService.InputChanged:Connect(function(input)
-    if slidingSpeed and (input == activeSliderInput or input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        SetSpeedFromX(input.Position.X)
+    local isPointer = input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch
+    if not isPointer then return end
+
+    if draggingSpeed then
+        SpeedFromInput(input)
+    elseif draggingWindow then
+        local delta = input.Position - windowDragStart
+        MainFrame.Position = UDim2.new(
+            windowStartPos.X.Scale, windowStartPos.X.Offset + delta.X,
+            windowStartPos.Y.Scale, windowStartPos.Y.Offset + delta.Y
+        )
     end
 end)
 
 UserInputService.InputEnded:Connect(function(input)
-    if input == activeSliderInput or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType.Touch then
-        if slidingSpeed then
-            slidingSpeed = false
-            activeSliderInput = nil
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if draggingSpeed then
+            draggingSpeed = false
             SaveConfig()
         end
+        draggingWindow = false
     end
 end)
 
+-- Minimize
 local minimized = false
 MinimizeBtn.MouseButton1Click:Connect(function()
     minimized = not minimized
     ContentFrame.Visible = not minimized
-    MainFrame.Size = minimized and CollapsedSize or ExpandedSize
+    MainFrame:TweenSize(
+        UDim2.new(0, 240, 0, minimized and COLLAPSED_HEIGHT or FULL_HEIGHT),
+        "Out", "Quad", 0.25, true
+    )
     MinimizeBtn.Text = minimized and "+" or "-"
 end)
 
 -- ==========================================
--- 4. Optimized Auto Farm Coins Logic
+-- 4. Auto Farm (Coins)
 -- ==========================================
-local function FindCoinContainer()
-    local now = os.clock()
-    if CachedContainer and CachedContainer.Parent and (now - LastContainerScan) < 2 then
-        return CachedContainer
-    end
-    LastContainerScan = now
-
-    for _, child in ipairs(workspace:GetChildren()) do
-        local container = child:FindFirstChild("CoinContainer")
-        if container then
-            CachedContainer = container
-            return container
+local function FindMap()
+    for _, v in ipairs(workspace:GetDescendants()) do
+        if v:IsA("Model") and v.Name == "Base" then
+            return v.Parent
         end
     end
-
-    CachedContainer = workspace:FindFirstChild("CoinContainer", true)
-    return CachedContainer
+    return nil
 end
 
-local function GetValidCoinPart(item)
-    if VisitedCoins[item] then
-        return nil
-    end
+local function FindCoinContainer()
+    local map = FindMap()
+    return map and map:FindFirstChild("CoinContainer")
+end
 
-    local visual = item:FindFirstChild("CoinVisual")
-    if visual and visual:IsA("BasePart") then
-        if visual.Transparency > 0.5 then
-            return nil
-        end
-        return visual
-    end
+local function IsBagFull()
+    local ok, visible = pcall(function()
+        return LocalPlayer.PlayerGui.MainGUI.Game.CoinBags.Container.SnowToken.FullBagIcon.Visible
+    end)
+    return ok and visible
+end
 
-    if item:IsA("BasePart") then
-        if item.Transparency > 0.5 then
-            return nil
-        end
-        return item
-    elseif item:IsA("Model") then
-        local part = item.PrimaryPart or item:FindFirstChildWhichIsA("BasePart")
-        if part and part.Transparency <= 0.5 then
-            return part
-        end
+local function ResetCharacter()
+    local character = LocalPlayer.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if humanoid and humanoid.Health > 0 then
+        humanoid.Health = 0
     end
-
-    return nil
 end
 
 local function GetNearestCollectible(container)
     local character = LocalPlayer.Character
     local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-    if not rootPart or not container then
-        return nil, nil, nil
-    end
+    if not rootPart or not container then return nil, nil, nil end
 
     local nearestPart = nil
-    local nearestItem = nil
-    local shortestDist = 300
-    local rootPos = rootPart.Position
+    local shortestDist = math.huge
 
-    for _, item in ipairs(container:GetChildren()) do
-        local targetPart = GetValidCoinPart(item)
-        if targetPart then
-            local dist = (rootPos - targetPart.Position).Magnitude
-            if dist < shortestDist then
-                shortestDist = dist
-                nearestPart = targetPart
-                nearestItem = item
+    for _, touch in ipairs(container:GetDescendants()) do
+        if touch:IsA("TouchTransmitter") then
+            local item = touch.Parent
+            if item and item:IsA("BasePart") and not VisitedCoins[item] then
+                local dist = (rootPart.Position - item.Position).Magnitude
+                if dist < shortestDist and dist < 300 then
+                    shortestDist = dist
+                    nearestPart = item
+                end
             end
         end
     end
-
-    return nearestPart, nearestItem, shortestDist
+    return nearestPart, nearestPart, shortestDist
 end
 
 RunService.Stepped:Connect(function()
-    if not Settings.AutoFarmCoins then
-        return
-    end
-
-    local character = LocalPlayer.Character
-    local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-    if rootPart then
-        rootPart.AssemblyLinearVelocity = Vector3.zero
-        rootPart.AssemblyAngularVelocity = Vector3.zero
-    end
-
-    if character then
-        for _, part in ipairs(character:GetDescendants()) do
+    if Settings.AutoFarmCoins and LocalPlayer.Character then
+        local rootPart = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if rootPart then
+            rootPart.Velocity = Vector3.zero
+            rootPart.RotVelocity = Vector3.zero
+        end
+        for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
             if part:IsA("BasePart") and part.CanCollide then
                 part.CanCollide = false
             end
@@ -552,52 +437,60 @@ RunService.Stepped:Connect(function()
 end)
 
 task.spawn(function()
-    while true do
-        if Settings.AutoFarmCoins then
-            local character = LocalPlayer.Character
-            local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-            local container = FindCoinContainer()
+    while task.wait(0.1) do
+        if not Settings.AutoFarmCoins then
+            continue
+        end
 
-            if rootPart and humanoid and humanoid.Health > 0 and container then
-                local targetPart, targetItem, dist = GetNearestCollectible(container)
-                if targetPart and targetItem and dist then
-                    local speed = math.clamp(Settings.TweenSpeed, 1, 30)
-                    local duration = math.clamp(dist / speed, 0.05, 5)
-                    local tweenInfo = TweenInfo.new(duration, Enum.EasingStyle.Linear)
+        -- Bag full: reset the character to drop coins off and respawn
+        if IsBagFull() then
+            if CurrentTween then
+                CurrentTween:Cancel()
+                CurrentTween = nil
+            end
+            VisitedCoins = {}
+            ResetCharacter()
+            task.wait(3)
+            continue
+        end
 
-                    CurrentTween = TweenService:Create(rootPart, tweenInfo, {
-                        CFrame = CFrame.new(targetPart.Position)
-                    })
-                    CurrentTween:Play()
+        local character = LocalPlayer.Character
+        local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local container = FindCoinContainer()
 
-                    local startTime = os.clock()
-                    while CurrentTween and CurrentTween.PlaybackState == Enum.PlaybackState.Playing do
-                        if not Settings.AutoFarmCoins then
-                            CurrentTween:Cancel()
-                            break
-                        end
-                        if not targetItem.Parent or targetPart.Transparency > 0.5 or (os.clock() - startTime) > (duration + 0.5) then
-                            CurrentTween:Cancel()
-                            break
-                        end
-                        task.wait(0.08)
+        if rootPart and humanoid and humanoid.Health > 0 and container then
+            local targetPart, targetItem, dist = GetNearestCollectible(container)
+            if targetPart and targetItem and dist then
+                local duration = math.clamp(dist / Settings.TweenSpeed, 0.05, 5)
+                local tweenInfo = TweenInfo.new(duration, Enum.EasingStyle.Linear)
+
+                CurrentTween = TweenService:Create(rootPart, tweenInfo, {
+                    CFrame = CFrame.new(targetPart.Position)
+                })
+                CurrentTween:Play()
+
+                local startTime = tick()
+                while CurrentTween and CurrentTween.PlaybackState == Enum.PlaybackState.Playing do
+                    if not Settings.AutoFarmCoins then
+                        CurrentTween:Cancel()
+                        break
                     end
-
-                    VisitedCoins[targetItem] = true
-                    task.delay(3, function()
-                        VisitedCoins[targetItem] = nil
-                    end)
-                    task.wait(0.14)
-                else
-                    task.wait(0.25)
+                    if not targetPart.Parent or (tick() - startTime) > (duration + 0.5) then
+                        CurrentTween:Cancel()
+                        break
+                    end
+                    task.wait(0.05)
                 end
-            else
-                table.clear(VisitedCoins)
-                task.wait(0.35)
+
+                VisitedCoins[targetItem] = true
+                task.delay(3, function()
+                    VisitedCoins[targetItem] = nil
+                end)
+                task.wait(0.12)
             end
         else
-            task.wait(0.25)
+            VisitedCoins = {}
         end
     end
 end)
